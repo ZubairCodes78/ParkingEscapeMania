@@ -324,8 +324,8 @@ export class ParkingBoard3D {
 
     const paintMat = new THREE.MeshStandardMaterial({
       color: paintColor,
-      roughness: 0.22,
-      metalness: 0.45
+      roughness: 0.16,
+      metalness: 0.32
     });
     const glassMat = new THREE.MeshStandardMaterial({
       color: '#0F172A',
