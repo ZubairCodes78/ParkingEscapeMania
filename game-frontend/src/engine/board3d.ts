@@ -73,9 +73,9 @@ export class ParkingBoard3D {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#090D22');
 
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-    this.camera.position.set(0, 9.8, 7.6);
-    this.camera.lookAt(0, 0, 0.2);
+    this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    this.camera.position.set(0, 8.6, 6.8);
+    this.camera.lookAt(0, 0, 0.15);
 
     this.envGroup = new THREE.Group();
     this.vehiclesGroup = new THREE.Group();
@@ -186,18 +186,21 @@ export class ParkingBoard3D {
     const skin = SKINS[this.skinId];
     this.scene.background = new THREE.Color(skin.boardBg);
 
-    // Lighting
-    const ambient = new THREE.AmbientLight('#FFFFFF', 0.75);
+    // Bright, balanced 3D lighting
+    const hemi = new THREE.HemisphereLight('#E0E7FF', '#1E293B', 0.95);
+    this.envGroup.add(hemi);
+
+    const ambient = new THREE.AmbientLight('#FFFFFF', 0.55);
     this.envGroup.add(ambient);
 
-    const dirLight = new THREE.DirectionalLight('#FFFFFF', 1.25);
-    dirLight.position.set(5, 10, 6);
+    const dirLight = new THREE.DirectionalLight('#FFFFFF', 1.35);
+    dirLight.position.set(5, 11, 6);
     dirLight.castShadow = perfManager.getProfile() !== 'low';
     dirLight.shadow.mapSize.set(1024, 1024);
     this.envGroup.add(dirLight);
 
-    const accentLight = new THREE.PointLight(skin.accentColor, 1.4, 16);
-    accentLight.position.set(-3, 4, -3);
+    const accentLight = new THREE.PointLight(skin.accentColor, 1.5, 16);
+    accentLight.position.set(-3, 4.5, -3);
     this.envGroup.add(accentLight);
 
     // Parking Floor
@@ -248,8 +251,30 @@ export class ParkingBoard3D {
     leftWall.position.set(-HALF - 0.19, 0.22, 0);
     this.envGroup.add(leftWall);
 
-    // Exit Gate on Right Wall (row 2 = z from -1 to 0)
+    // Corner Structural Pillars & Traffic Cones
+    const pillarGeo = new THREE.BoxGeometry(0.32, 0.72, 0.32);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: skin.boardBorder, roughness: 0.4, metalness: 0.4 });
+    for (const [px, pz] of [
+      [-HALF - 0.18, -HALF - 0.18],
+      [HALF + 0.18, -HALF - 0.18],
+      [-HALF - 0.18, HALF + 0.18],
+      [HALF + 0.18, HALF + 0.18]
+    ]) {
+      const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+      pillar.position.set(px, 0.36, pz);
+      this.envGroup.add(pillar);
+    }
+
+    // Exit Lane Chevron Indicator
     const exitZ = GAME_CONFIG.exitRow - HALF + 0.5;
+    const arrowMat = new THREE.MeshBasicMaterial({ color: skin.exitGlow, transparent: true, opacity: 0.75 });
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.36, 3), arrowMat);
+    arrow.rotation.z = -Math.PI / 2;
+    arrow.rotation.x = Math.PI / 2;
+    arrow.position.set(HALF - 0.35, 0.02, exitZ);
+    this.envGroup.add(arrow);
+
+    // Exit Gate on Right Wall (row 2 = z from -1 to 0)
     const gateGroup = new THREE.Group();
     gateGroup.position.set(HALF + 0.18, 0, exitZ - 0.48);
 
@@ -297,44 +322,77 @@ export class ParkingBoard3D {
 
     const paintMat = new THREE.MeshStandardMaterial({
       color: paintColor,
-      roughness: 0.25,
-      metalness: 0.55
+      roughness: 0.22,
+      metalness: 0.45
     });
     const glassMat = new THREE.MeshStandardMaterial({
       color: '#0F172A',
-      roughness: 0.1,
-      metalness: 0.8
+      roughness: 0.08,
+      metalness: 0.85
     });
+    const bumperMat = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.5, metalness: 0.3 });
     const tireMat = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.9 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: '#CBD5E1', metalness: 0.85, roughness: 0.2 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: '#E2E8F0', metalness: 0.85, roughness: 0.2 });
 
-    // Lower Chassis
-    const chassis = new THREE.Mesh(
-      new THREE.BoxGeometry(len, 0.24, wid),
-      paintMat
-    );
-    chassis.position.y = 0.22;
+    // Sculpted 3D Car Body Profile using ExtrudeGeometry (curved hood, cabin, trunk)
+    const bodyShape = new THREE.Shape();
+    const hl = len / 2;
+    if (isTruck) {
+      bodyShape.moveTo(-hl, 0.12);
+      bodyShape.lineTo(hl - 0.08, 0.12);
+      bodyShape.quadraticCurveTo(hl, 0.12, hl, 0.24);
+      bodyShape.lineTo(hl - 0.12, 0.58);
+      bodyShape.lineTo(-hl + 0.06, 0.58);
+      bodyShape.quadraticCurveTo(-hl, 0.58, -hl, 0.46);
+      bodyShape.closePath();
+    } else {
+      bodyShape.moveTo(-hl, 0.12);
+      bodyShape.lineTo(hl - 0.05, 0.12);
+      bodyShape.quadraticCurveTo(hl, 0.14, hl, 0.24);
+      bodyShape.lineTo(hl * 0.42, 0.34);
+      bodyShape.lineTo(hl * 0.18, 0.54);
+      bodyShape.lineTo(-hl * 0.36, 0.54);
+      bodyShape.lineTo(-hl * 0.68, 0.35);
+      bodyShape.lineTo(-hl, 0.32);
+      bodyShape.closePath();
+    }
+
+    const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+      depth: wid - 0.08,
+      bevelEnabled: true,
+      bevelThickness: 0.04,
+      bevelSize: 0.03,
+      bevelSegments: 2
+    });
+    bodyGeo.translate(0, 0, -(wid - 0.08) / 2);
+    const chassis = new THREE.Mesh(bodyGeo, paintMat);
     chassis.castShadow = true;
+    chassis.receiveShadow = true;
     group.add(chassis);
 
-    // Cabin / Roof
-    const cabinLen = isTruck ? len * 0.82 : len * 0.54;
-    const cabinH = isTruck ? 0.32 : 0.22;
-    const cabin = new THREE.Mesh(
-      new THREE.BoxGeometry(cabinLen, cabinH, wid * 0.84),
-      paintMat
-    );
-    cabin.position.set(isTruck ? -len * 0.04 : -len * 0.05, 0.34 + cabinH / 2, 0);
-    cabin.castShadow = true;
-    group.add(cabin);
+    // Front & Rear Bumpers
+    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, wid * 0.92), bumperMat);
+    frontBumper.position.set(hl + 0.01, 0.14, 0);
+    group.add(frontBumper);
+    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, wid * 0.92), bumperMat);
+    rearBumper.position.set(-hl - 0.01, 0.14, 0);
+    group.add(rearBumper);
 
-    // Windshield & Windows
+    // Glossy Windshields & Side Windows
+    const glassLen = isTruck ? len * 0.78 : len * 0.48;
     const glass = new THREE.Mesh(
-      new THREE.BoxGeometry(cabinLen * 1.02, cabinH * 0.72, wid * 0.86),
+      new THREE.BoxGeometry(glassLen, 0.15, wid * 0.88),
       glassMat
     );
-    glass.position.copy(cabin.position);
+    glass.position.set(isTruck ? 0.04 : -len * 0.06, 0.43, 0);
     group.add(glass);
+
+    // Side Mirrors
+    for (const mz of [-wid * 0.5, wid * 0.5]) {
+      const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.07), paintMat);
+      mirror.position.set(len * 0.18, 0.35, mz);
+      group.add(mirror);
+    }
 
     // Target Car Spoiler
     if (v.isTarget) {
