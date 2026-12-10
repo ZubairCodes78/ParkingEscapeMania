@@ -3,6 +3,7 @@ import { GAME_CONFIG } from '../../config';
 import { audio } from '../audio';
 import { perfManager } from '../performance';
 import { SKINS } from '../skins';
+import { getAsphaltTexture } from './textures';
 import { MoveRecord, SkinId, Vehicle } from '../types';
 
 export interface BoardCallbacks {
@@ -203,11 +204,12 @@ export class ParkingBoard3D {
     accentLight.position.set(-3, 4.5, -3);
     this.envGroup.add(accentLight);
 
-    // Parking Floor
+    // Parking Floor with procedural asphalt/concrete texture
     const floorGeo = new THREE.BoxGeometry(GRID + 0.6, 0.2, GRID + 0.6);
     const floorMat = new THREE.MeshStandardMaterial({
       color: skin.boardBg,
-      roughness: 0.75,
+      map: getAsphaltTexture(skin.boardBg),
+      roughness: 0.78,
       metalness: 0.15
     });
     const floor = new THREE.Mesh(floorGeo, floorMat);
