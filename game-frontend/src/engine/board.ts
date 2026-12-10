@@ -213,7 +213,7 @@ export class ParkingBoard {
       currentPos: v.orientation === 'H' ? v.x : v.y
     };
     this.canvas.setPointerCapture(e.pointerId);
-    audio.play('tap');
+    audio.play(v.isTarget ? 'engine' : 'tap');
   };
 
   private onPointerMove = (e: PointerEvent): void => {
@@ -366,52 +366,114 @@ export class ParkingBoard {
       const radius = Math.min(12, this.cellPx * 0.22);
 
       const isHiddenMystery = Boolean(v.isMystery && !v.revealed);
-      const fill = isHiddenMystery ? '#2B2F55' : v.isTarget ? skin.targetColor : v.color;
+      const baseColor = isHiddenMystery ? '#2B2F55' : v.isTarget ? skin.targetColor : v.color;
 
+      // 1. Ground shadow
       if (quality !== 'low') {
-        ctx.shadowColor = 'rgba(0,0,0,0.45)';
-        ctx.shadowBlur = quality === 'high' ? 10 : 5;
-        ctx.shadowOffsetY = 3;
-      } else {
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        this.roundRect(ctx, x + 2, y + 5, w, h, radius);
+        ctx.fill();
       }
 
-      ctx.fillStyle = fill;
-      this.roundRect(ctx, x, y, w, h, radius);
-      ctx.fill();
-
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-
-      // Windshield / roof detail
-      ctx.fillStyle = isHiddenMystery ? 'rgba(255,255,255,0.12)' : 'rgba(14, 19, 48, 0.35)';
+      // 2. Tires (4 wheels)
+      ctx.fillStyle = '#0F172A';
+      const wheelW = Math.max(4, this.cellPx * 0.14);
+      const wheelH = Math.max(3, this.cellPx * 0.09);
       if (v.orientation === 'H') {
-        this.roundRect(ctx, x + w * 0.18, y + h * 0.16, w * 0.64, h * 0.68, radius * 0.6);
+        ctx.fillRect(x + w * 0.14, y - 2, wheelW, wheelH);
+        ctx.fillRect(x + w * 0.72, y - 2, wheelW, wheelH);
+        ctx.fillRect(x + w * 0.14, y + h - wheelH + 2, wheelW, wheelH);
+        ctx.fillRect(x + w * 0.72, y + h - wheelH + 2, wheelW, wheelH);
       } else {
-        this.roundRect(ctx, x + w * 0.16, y + h * 0.18, w * 0.68, h * 0.64, radius * 0.6);
+        ctx.fillRect(x - 2, y + h * 0.14, wheelH, wheelW);
+        ctx.fillRect(x - 2, y + h * 0.72, wheelH, wheelW);
+        ctx.fillRect(x + w - wheelH + 2, y + h * 0.14, wheelH, wheelW);
+        ctx.fillRect(x + w - wheelH + 2, y + h * 0.72, wheelH, wheelW);
       }
+
+      // 3. 3D Lower Chassis / Extruded Sidewall
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      this.roundRect(ctx, x, y + 3, w, h, radius);
       ctx.fill();
 
-      // Target car star / stripe
+      // 4. Main Car Body with 3D Gradient
+      if (quality === 'low') {
+        ctx.fillStyle = baseColor;
+      } else {
+        const grad = ctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, baseColor);
+        grad.addColorStop(0.7, baseColor);
+        grad.addColorStop(1, '#0B1026');
+        ctx.fillStyle = grad;
+      }
+      this.roundRect(ctx, x, y, w, h - 2, radius);
+      ctx.fill();
+
+      // 5. Specular Top Edge Highlight
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+      ctx.lineWidth = 1.2;
+      this.roundRect(ctx, x + 1, y + 1, w - 2, h - 4, Math.max(2, radius - 1));
+      ctx.stroke();
+
+      // 6. Recessed Cabin & Windshields
+      const cabPadX = v.orientation === 'H' ? w * 0.2 : w * 0.16;
+      const cabPadY = v.orientation === 'H' ? h * 0.16 : h * 0.2;
+      const cabW = w - cabPadX * 2;
+      const cabH = h - 2 - cabPadY * 2;
+
+      ctx.fillStyle = isHiddenMystery ? 'rgba(255, 255, 255, 0.12)' : 'rgba(11, 16, 38, 0.78)';
+      this.roundRect(ctx, x + cabPadX, y + cabPadY, cabW, cabH, radius * 0.55);
+      ctx.fill();
+
+      // Roof panel inside cabin
+      if (!isHiddenMystery) {
+        ctx.fillStyle = baseColor;
+        const roofInset = Math.max(3, this.cellPx * 0.08);
+        if (v.orientation === 'H') {
+          this.roundRect(ctx, x + cabPadX + roofInset * 1.3, y + cabPadY + 2, Math.max(4, cabW - roofInset * 2.6), Math.max(4, cabH - 4), radius * 0.35);
+        } else {
+          this.roundRect(ctx, x + cabPadX + 2, y + cabPadY + roofInset * 1.3, Math.max(4, cabW - 4), Math.max(4, cabH - roofInset * 2.6), radius * 0.35);
+        }
+        ctx.fill();
+      }
+
+      // 7. Headlights & Taillights
+      const lightSize = Math.max(3, this.cellPx * 0.09);
+      if (v.orientation === 'H') {
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(x + w - 4, y + h * 0.2, 3, lightSize);
+        ctx.fillRect(x + w - 4, y + h * 0.75 - lightSize, 3, lightSize);
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(x + 1, y + h * 0.2, 3, lightSize);
+        ctx.fillRect(x + 1, y + h * 0.75 - lightSize, 3, lightSize);
+      } else {
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(x + w * 0.2, y + h - 5, lightSize, 3);
+        ctx.fillRect(x + w * 0.75 - lightSize, y + h - 5, lightSize, 3);
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(x + w * 0.2, y + 1, lightSize, 3);
+        ctx.fillRect(x + w * 0.75 - lightSize, y + 1, lightSize, 3);
+      }
+
+      // 8. Target / Mystery / Color-Blind Labels
       if (v.isTarget) {
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = `bold ${Math.floor(this.cellPx * 0.34)}px system-ui, sans-serif`;
+        ctx.font = `bold ${Math.floor(this.cellPx * 0.3)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('EXIT', x + w / 2, y + h / 2);
+        ctx.fillText('EXIT', x + w / 2, y + h / 2 - 1);
       } else if (isHiddenMystery) {
         ctx.fillStyle = '#FFC83D';
         ctx.font = `bold ${Math.floor(this.cellPx * 0.38)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('?', x + w / 2, y + h / 2);
+        ctx.fillText('?', x + w / 2, y + h / 2 - 1);
       } else if (this.colorBlind && v.symbol) {
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = `bold ${Math.floor(this.cellPx * 0.32)}px system-ui, sans-serif`;
+        ctx.font = `bold ${Math.floor(this.cellPx * 0.3)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(v.symbol, x + w / 2, y + h / 2);
+        ctx.fillText(v.symbol, x + w / 2, y + h / 2 - 1);
       }
 
       // Hint highlight

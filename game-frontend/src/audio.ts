@@ -6,7 +6,8 @@ export type SoundName =
   | 'win'
   | 'coin'
   | 'tap'
-  | 'unlock';
+  | 'unlock'
+  | 'engine';
 
 class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -49,34 +50,43 @@ class AudioEngine {
     const now = this.ctx.currentTime;
     switch (name) {
       case 'tap':
-        this.tone(520, 'sine', now, 0.05, 0.08);
+        this.tone(680, 'sine', now, 0.04, 0.06, 820);
+        break;
+      case 'engine':
+        this.tone(95, 'sawtooth', now, 0.14, 0.06, 155);
+        this.tone(140, 'triangle', now + 0.04, 0.12, 0.05, 190);
         break;
       case 'slide':
-        this.tone(240, 'triangle', now, 0.06, 0.07, 310);
+        this.tone(180, 'triangle', now, 0.08, 0.07, 290);
+        this.tone(110, 'sine', now, 0.08, 0.05, 160);
         break;
       case 'stop':
-        this.tone(180, 'sine', now, 0.05, 0.08, 120);
+        this.tone(145, 'sine', now, 0.06, 0.08, 85);
         break;
       case 'invalid':
-        this.tone(140, 'sawtooth', now, 0.12, 0.08, 100);
+        // Short car horn double-beep
+        this.tone(330, 'sawtooth', now, 0.07, 0.06);
+        this.tone(330, 'sawtooth', now + 0.09, 0.09, 0.06);
         break;
       case 'exit':
-        this.tone(440, 'triangle', now, 0.12, 0.1, 660);
+        this.tone(392, 'triangle', now, 0.12, 0.09, 784);
+        this.tone(523.25, 'sine', now + 0.06, 0.16, 0.08, 1046.5);
         break;
       case 'coin':
-        this.tone(880, 'sine', now, 0.08, 0.09);
-        this.tone(1320, 'sine', now + 0.07, 0.12, 0.09);
+        this.tone(987.77, 'sine', now, 0.07, 0.08);
+        this.tone(1318.51, 'sine', now + 0.06, 0.14, 0.09);
         break;
       case 'unlock':
-        this.tone(523, 'triangle', now, 0.09, 0.1);
-        this.tone(659, 'triangle', now + 0.08, 0.09, 0.1);
-        this.tone(784, 'triangle', now + 0.16, 0.16, 0.12);
+        this.tone(523.25, 'triangle', now, 0.08, 0.09);
+        this.tone(659.25, 'triangle', now + 0.07, 0.08, 0.09);
+        this.tone(783.99, 'triangle', now + 0.14, 0.08, 0.09);
+        this.tone(1046.5, 'triangle', now + 0.21, 0.18, 0.11);
         break;
       case 'win':
-        this.tone(523, 'triangle', now, 0.1, 0.11);
-        this.tone(659, 'triangle', now + 0.09, 0.1, 0.11);
-        this.tone(784, 'triangle', now + 0.18, 0.1, 0.11);
-        this.tone(1046, 'triangle', now + 0.27, 0.24, 0.13);
+        this.tone(523.25, 'triangle', now, 0.1, 0.1);
+        this.tone(659.25, 'triangle', now + 0.09, 0.1, 0.1);
+        this.tone(783.99, 'triangle', now + 0.18, 0.1, 0.1);
+        this.tone(1046.5, 'triangle', now + 0.27, 0.28, 0.13);
         break;
     }
   }
@@ -123,7 +133,7 @@ class AudioEngine {
     this.musicTimer = window.setInterval(() => {
       if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime;
-      this.tone(notes[idx % notes.length], 'sine', now, 0.35, 0.025);
+      this.tone(notes[idx % notes.length], 'sine', now, 0.35, 0.022);
       idx++;
     }, 600);
   }
