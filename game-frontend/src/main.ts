@@ -1,7 +1,7 @@
 import { GAME_CONFIG } from '../config';
 import { audio } from './audio';
 import { adsBridge } from './bridge';
-import { ParkingBoard } from './engine/board';
+import { ParkingBoard3D } from './engine/board3d';
 import { generateLevel } from './engine/generator';
 import { solvePuzzle } from './engine/solver';
 import { icon } from './icons';
@@ -21,7 +21,7 @@ class GameApp {
   private levelPage = 0;
 
   private currentPuzzle: PuzzleLevel | null = null;
-  private board: ParkingBoard | null = null;
+  private board: ParkingBoard3D | null = null;
   private moveHistory: MoveRecord[] = [];
   private timerSec = 0;
   private timerInterval: number | null = null;
@@ -473,7 +473,7 @@ class GameApp {
 
     const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
     if (this.board) this.board.destroy();
-    this.board = new ParkingBoard(canvas, {
+    this.board = new ParkingBoard3D(canvas, {
       onMove: (move) => {
         this.moveHistory.push(move);
         const movesEl = document.getElementById('hud-moves');
