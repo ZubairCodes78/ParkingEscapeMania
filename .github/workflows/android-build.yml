@@ -62,15 +62,26 @@ jobs:
           name: ParkingEscapeMania-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Check signing secrets
+        id: check_signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Decode Release Keystore (if configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: steps.check_signing.outputs.has_keystore == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > android/upload-keystore.jks
 
       - name: Build Signed Release AAB & APK (if configured)
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: steps.check_signing.outputs.has_keystore == 'true'
         working-directory: android
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/android/upload-keystore.jks
@@ -81,14 +92,14 @@ jobs:
           gradle bundleRelease assembleRelease
 
       - name: Upload Signed Release AAB Artifact
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: steps.check_signing.outputs.has_keystore == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ParkingEscapeMania-release-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
 
       - name: Upload Signed Release APK Artifact
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: steps.check_signing.outputs.has_keystore == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ParkingEscapeMania-release-apk
